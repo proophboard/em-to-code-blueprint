@@ -11,6 +11,11 @@ export default function handle(cmd: Command<Payload>, state: State): Event[] {
   }
 
   return [
-    messageFactory().makeEvent<TodoAdded>("TaskManagement.TodoAdded", cmd.payload, cmd.meta),
+    messageFactory()
+      .makeNamedEvent<TodoAdded>(
+        "TaskManagement.TodoAdded",
+        {...cmd.payload},
+        cmd.meta
+      ),
   ]
 }
