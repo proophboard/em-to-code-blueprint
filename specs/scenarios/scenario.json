@@ -1,0 +1,62 @@
+{
+  "id": "a11b2d0c-a69b-44c4-9225-ed4f563eb347",
+  "chapterId": "2ee8e1ec-f9c9-44c5-ba42-2179aaf1cd0c",
+  "name": "Add first Todo",
+  "clock": "2026-10-06T21:27:00+00:00",
+  "initialState": {
+    "TodoManagement": {
+      "TodoList": []
+    }
+  },
+  "interactions": [
+    {
+      "uiElementId": "50533185-8186-45d5-8e26-8bcfac690323",
+      "storage": {
+        "title": "Buy Milk",
+        "until": "2026-10-06"
+      }
+    },
+    {
+      "uiElementId": "c370ff1d-092b-43a3-8c71-1d60e0020a8c",
+      "storage": {
+        "todoId": "t-001"
+      }
+    }
+  ],
+  "expectations": [
+    {
+      "id": "24f8e923-8562-4bbd-b72e-41abb55c7cdd",
+      "sliceId": "e28938e4-be89-4fe3-8a3b-417f4a7fc1aa",
+      "kind": "information",
+      "elementId": "14f0cf4c-f9dc-4023-b922-6c5cbf258172",
+      "match": "subset",
+      "expected": {
+        "view": "read",
+        "value": {
+          "title": "Buy Milk",
+          "until": "2026-10-06",
+          "status": "open",
+          "todoId": "t-001"
+        }
+      }
+    },
+    {
+      "id": "0a446d79-34f0-4b15-bad0-a0cc66a117af",
+      "sliceId": "de625b62-262c-4fe8-97f2-cc16b3cf0ede",
+      "kind": "information",
+      "elementId": "cf51a0c3-cf4f-48ff-816a-9629cef9c73f",
+      "match": "subset",
+      "expected": {
+        "view": "read",
+        "value": {
+          "title": "Buy Milk",
+          "until": "2026-10-06",
+          "status": "done",
+          "todoId": "t-001"
+        }
+      }
+    }
+  ],
+  "createdAt": "2026-10-04T19:45:13.662551+00:00",
+  "updatedAt": "2026-10-27T15:34:27.33302+00:00"
+}

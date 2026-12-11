@@ -11,16 +11,21 @@ export class InMemoryJobQueue implements JobQueue {
   private logger: InformationFlowLogger;
   private jobAutomationRegistry: JobAutomationRegistry;
   private services: ServiceRegistry;
+  private onFailure: (error: unknown) => void;
 
-  constructor(dispatcher: Dispatcher, jobAutomationRegistry: JobAutomationRegistry, services: ServiceRegistry, logger: InformationFlowLogger) {
+  /**
+   * @param onFailure Called with every error that was caught and logged, so callers (e.g. tests) can make failures visible
+   */
+  constructor(dispatcher: Dispatcher, jobAutomationRegistry: JobAutomationRegistry, services: ServiceRegistry, logger: InformationFlowLogger, onFailure: (error: unknown) => void = () => {}) {
     this.dispatch = dispatcher;
     this.logger = logger;
     this.jobAutomationRegistry = jobAutomationRegistry;
     this.services = services;
+    this.onFailure = onFailure;
   }
 
   public async scheduleJobRuns (todoLists: string[]) {
-    for (const todoList in todoLists) {
+    for (const todoList of todoLists) {
       await this.execTodoListJobs(todoList);
     }
   }
@@ -50,6 +55,7 @@ export class InMemoryJobQueue implements JobQueue {
             } catch (e) {
               this.logger.logAutomation(`Failed to dispatch command "${command.name}" from job automation "${automation}"`);
               this.logger.error(e);
+              this.onFailure(e);
             }
           }
         }
@@ -61,6 +67,7 @@ export class InMemoryJobQueue implements JobQueue {
     } catch (e) {
       this.logger.logAutomation(`Failed to execute jobs for todo list "${todoList}`);
       this.logger.error(e);
+      this.onFailure(e);
     }
   }
 }

@@ -92,7 +92,14 @@ export function handleCodegen(args: string[]) {
       process.exit(1);
     }
 
-    generateInformation(contextName, informationName, noQuery, noProjection);
+    // Optional third positional argument: identifier property name (defaults to "id")
+    const identifier = subCommandArgs.slice(2).find(arg => !arg.startsWith('--')) ?? 'id';
+    if (!/^[A-Za-z_$][A-Za-z0-9_$]*$/.test(identifier)) {
+      console.error(`Error: Identifier must be a valid property name (e.g., id, userId): ${identifier}`);
+      process.exit(1);
+    }
+
+    generateInformation(contextName, informationName, noQuery, noProjection, identifier);
   } else if (subCommand === 'event') {
     if (subCommandArgs.length < 3) {
       console.error('Error: Context, command, and event name are required');

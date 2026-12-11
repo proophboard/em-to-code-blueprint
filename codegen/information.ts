@@ -10,7 +10,7 @@ import { getDomainPath } from '../bin/scanner';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-export function generateInformation(contextName: string, informationName: string, noQuery: boolean, noProjection: boolean) {
+export function generateInformation(contextName: string, informationName: string, noQuery: boolean, noProjection: boolean, identifier: string = 'id') {
   const domainPath = getDomainPath();
   
   // Normalize information name - if already fully qualified, extract just the information part
@@ -57,6 +57,7 @@ export function generateInformation(contextName: string, informationName: string
   console.log(`  Target directory: ${contextDir}/information/${kebabCaseName}`);
   console.log(`  No Query: ${noQuery}`);
   console.log(`  No Projection: ${noProjection}`);
+  console.log(`  Identifier: ${identifier}`);
   
   // Validate context exists
   if (!existsSync(contextDir)) {
@@ -247,7 +248,7 @@ export function generateInformation(contextName: string, informationName: string
 
     let collectionsContent = readFileSync(collectionsFilePath, 'utf-8');
     const collectionName = toSnake(informationShortName);
-    const collectionEntry = `  "${fqcn}": {\n    collection: "${collectionName}"\n  },`;
+    const collectionEntry = `  "${fqcn}": {\n    collection: "${collectionName}",\n    identifier: "${identifier}"\n  },`;
 
     // Insert before the closing brace of the registry object
     const insertPos = collectionsContent.lastIndexOf('}');

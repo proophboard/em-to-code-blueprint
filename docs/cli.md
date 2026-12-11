@@ -51,12 +51,13 @@ The command:
 5. Creates an empty `events/` folder (blueprint events are not copied)
 6. Adds the command to `commands.ts` with proper imports and registration
 
-#### `information <context> <name> [--no-query] [--no-projection]`
+#### `information <context> <name> [identifier] [--no-query] [--no-projection]`
 
 Generate a new information in an existing context:
 
 ```bash
 npx app codegen information TaskManagement TodoList
+npx app codegen information TaskManagement TodoList todoListId
 npx app codegen information TaskManagement TodoList --no-query --no-projection
 npx app codegen information TaskManagement TaskManagement.TodoList
 ```
@@ -64,6 +65,7 @@ npx app codegen information TaskManagement TaskManagement.TodoList
 **Arguments:**
 - `context` - Context name in PascalCase (e.g., `TaskManagement`)
 - `name` - Information name in PascalCase (e.g., `TodoList`) or fully qualified name (e.g., `TaskManagement.TodoList`)
+- `identifier` - (optional) Name of the identifier property, written to `collections.ts`. Defaults to `id`
 
 **Options:**
 - `--no-query` - Omit query.ts and resolve.ts files
@@ -212,7 +214,19 @@ Execute a command in a context:
 npx app handle TaskManagement.AddTodo '{"title":"Test Todo","owner":"Alex"}'
 ```
 
-The command searches for the command name in available contexts, validates the payload against TypeScript type definitions, loads the context module, and invokes `module.handle(command)`.
+The command searches for the command name in available contexts, validates the payload against TypeScript type definitions, loads the context module, and invokes `module.handle(command)`. Afterwards it calls `module.settle()` to wait for in-process automations (event automations and job runs) and exits with an error if one of them failed.
+
+### Waiting for automations (tests, scripts)
+
+`handle()` does not wait for inline automations. Every context exports `settle()` next to `handle()` and `resolve()`:
+
+```ts
+await context.handle(command);
+const failures = await context.settle(); // waits for automations, including automations triggered by automations
+expect(failures).toEqual([]);
+```
+
+`settle()` returns the errors of all failed automations since the last call.
 
 **Arguments:**
 - `command-name` - The fully qualified command name (e.g., `TaskManagement.AddTodo`)

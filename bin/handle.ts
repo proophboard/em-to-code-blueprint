@@ -92,9 +92,20 @@ async function main() {
   
   try {
     const handle = contextModule.default?.handle || contextModule.handle;
+    const settle = contextModule.default?.settle || contextModule.settle;
     const result = await handle(command);
+
+    // Wait for in-process automations, otherwise the process might exit before they are done
+    const automationFailures: unknown[] = settle ? await settle() : [];
+
     console.log('\nCommand executed successfully');
     console.log('Result:', JSON.stringify(result, null, 2));
+
+    if (automationFailures.length > 0) {
+      console.error(`\n${automationFailures.length} automation(s) failed:`);
+      automationFailures.forEach(failure => console.error(failure));
+      process.exit(1);
+    }
   } catch (e) {
     console.error('\nCommand execution failed:');
     console.error(e);

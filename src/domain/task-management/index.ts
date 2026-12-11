@@ -16,6 +16,11 @@ import {InMemoryJobQueue} from "@lib/job-queue/in-memory-job-queue";
 import {jobs} from "./job-automations";
 import {JobQueue} from "@lib/job-queue/job-queue";
 
+import {AutomationTracker} from "@lib/automation/automation-tracker";
+
+// Tracks in-process automations (event automations and job runs), see settle() below
+const automations = new AutomationTracker();
+
 const handle = async (cmd: Command) => {
   const store = services.get<MultiModelStore>(SERVICE_KEY_MULTI_MODEL_STORE);
 
@@ -63,44 +68,50 @@ const handle = async (cmd: Command) => {
 
   if(todolistsToSchedule.length > 0) {
     // Since we have no cron set up to monitor todolists, we use in-process scheduling instead.
-    jobQueue.scheduleJobRuns(todolistsToSchedule);
+    // Not awaited on purpose, but tracked: call settle() to wait for it
+    automations.run(() => jobQueue.scheduleJobRuns(todolistsToSchedule));
   }
 
   // In-process event publishing
   // @todo: Change for mission-critical production systems
+  // Not awaited on purpose (the caller of handle() does not wait for automations), but tracked: call settle() to wait for them
   events.forEach(evt => {
     if(eventRegistry[evt.name]) {
-      eventRegistry[evt.name].automate.forEach(async (automateMapping) => {
+      eventRegistry[evt.name].automate.forEach((automateMapping) => {
         if(automateMapping.inline) {
-          try {
-            logger.logAutomation(`Preparing event automation "${automateMapping.automation}"`);
+          automations.run(async () => {
+            try {
+              logger.logAutomation(`Preparing event automation "${automateMapping.automation}"`);
 
-            const state = await automateMapping.prepare(evt, services);
+              const state = await automateMapping.prepare(evt, services);
 
-            logger.logAutomation(`Executing event automation "${automateMapping.automation}" with state: `, state);
-            const commands = automateMapping.exec(evt, state);
+              logger.logAutomation(`Executing event automation "${automateMapping.automation}" with state: `, state);
+              const commands = automateMapping.exec(evt, state);
 
-            logger.logAutomation(`Going to dispatch new commands from event automation "${automateMapping.automation}"`, commands);
+              logger.logAutomation(`Going to dispatch new commands from event automation "${automateMapping.automation}"`, commands);
 
-            for(const command of commands) {
-              try {
-                await handle(command);
-              } catch (e) {
-                logger.logAutomation(`Failed to dispatch command "${command.name}" from event automation "${automateMapping.automation}"`);
-                logger.error(e);
+              for(const command of commands) {
+                try {
+                  await handle(command);
+                } catch (e) {
+                  logger.logAutomation(`Failed to dispatch command "${command.name}" from event automation "${automateMapping.automation}"`);
+                  logger.error(e);
+                  automations.recordFailure(e);
+                }
               }
+            } catch (e) {
+              logger.logAutomation(`Failed to  trigger event automation "${automateMapping.automation}"`);
+              logger.error(e);
+              automations.recordFailure(e);
             }
-          } catch (e) {
-            logger.logAutomation(`Failed to  trigger event automation "${automateMapping.automation}"`);
-            logger.error(e);
-          }
+          });
         }
       })
     }
   })
 };
 
-services.set(SERVICE_KEY_JOB_QUEUE, new InMemoryJobQueue(handle, jobs, services, services.get<InformationFlowLogger>(SERVICE_KEY_INFORMATION_FLOW_LOGGER)));
+services.set(SERVICE_KEY_JOB_QUEUE, new InMemoryJobQueue(handle, jobs, services, services.get<InformationFlowLogger>(SERVICE_KEY_INFORMATION_FLOW_LOGGER), (e) => automations.recordFailure(e)));
 
 const resolve = async (query: Query) => {
   const logger = services.get<InformationFlowLogger>(SERVICE_KEY_INFORMATION_FLOW_LOGGER);
@@ -151,4 +162,9 @@ const applyEventToInformation = async (event: Event, apply: InformationApplyMapp
 export default {
   handle,
   resolve,
+  /**
+   * Wait for all in-process automations (event automations, job runs) started by handle() and return their failures.
+   * Use in tests, scripts and the CLI. Regular callers of handle() don't need it.
+   */
+  settle: () => automations.settle(),
 }

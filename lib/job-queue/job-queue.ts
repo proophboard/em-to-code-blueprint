@@ -1,3 +1,3 @@
 export interface JobQueue {
-  scheduleJobRuns: (todoLists: string[]) => void;
+  scheduleJobRuns: (todoLists: string[]) => Promise<void>;
 }

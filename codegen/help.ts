@@ -4,7 +4,7 @@ export function printCodegenHelp() {
 Commands:
   context <name> [--event-sourced]  Generate a new context
   command <context> <name>          Generate a new command
-  information <context> <name>      Generate a new information
+  information <context> <name> [identifier]  Generate a new information (identifier defaults to "id")
   event <context> <command> <name>  Generate a new event
   prjcase <context> <info> <event>  Generate a new projection case
   job <context> <info> <automation> Generate a new job automation
@@ -26,6 +26,7 @@ Examples:
   app codegen context TaskManagement --event-sourced
   app codegen command TaskManagement AddTodo
   app codegen information TaskManagement TodoList
+  app codegen information TaskManagement TodoList todoListId
   app codegen information TaskManagement TodoList --no-query --no-projection
   app codegen event TaskManagement AddTodo TodoAdded
   app codegen event TaskManagement TaskManagement.AddTodo TodoAdded

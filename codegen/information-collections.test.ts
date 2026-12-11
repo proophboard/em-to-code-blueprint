@@ -33,7 +33,7 @@ describe('codegen information -> collections.ts', () => {
     expect(result.ok, result.stderr).toBe(true);
 
     const content = readCollections();
-    expect(content).toContain('"Crm.TodoList": {\n    collection: "todo_list"\n  },');
+    expect(content).toContain('"Crm.TodoList": {\n    collection: "todo_list",\n    identifier: "id"\n  },');
     expect(content).toContain('// register information collections here');
   }, TIMEOUT);
 
@@ -42,8 +42,8 @@ describe('codegen information -> collections.ts', () => {
     expect(result.ok, result.stderr).toBe(true);
 
     const content = readCollections();
-    expect(content).toContain('"Crm.TodoList": {\n    collection: "todo_list"\n  },');
-    expect(content).toContain('"Crm.UserProfile": {\n    collection: "user_profile"\n  },');
+    expect(content).toContain('"Crm.TodoList": {\n    collection: "todo_list",\n    identifier: "id"\n  },');
+    expect(content).toContain('"Crm.UserProfile": {\n    collection: "user_profile",\n    identifier: "id"\n  },');
     // Entries keep insertion order
     expect(content.indexOf('Crm.TodoList')).toBeLessThan(content.indexOf('Crm.UserProfile'));
   }, TIMEOUT);
@@ -61,15 +61,15 @@ describe('codegen information -> collections.ts', () => {
     expect(result.ok, result.stderr).toBe(true);
 
     const content = readCollections();
-    expect(content).toMatch(/collection: "user_profile"\n {2}\},\n {2}"Crm\.Invoice"/);
-    expect(content).toContain('"Crm.Invoice": {\n    collection: "invoice"\n  },');
+    expect(content).toMatch(/identifier: "id"\n {2}\},\n {2}"Crm\.Invoice"/);
+    expect(content).toContain('"Crm.Invoice": {\n    collection: "invoice",\n    identifier: "id"\n  },');
   }, TIMEOUT);
 
   it('accepts a fully qualified information name', async () => {
     const result = await runner.run(['information', 'Crm', 'Crm.OrderItem']);
     expect(result.ok, result.stderr).toBe(true);
     // Key is the FQCN, value excludes the context
-    expect(readCollections()).toContain('"Crm.OrderItem": {\n    collection: "order_item"\n  },');
+    expect(readCollections()).toContain('"Crm.OrderItem": {\n    collection: "order_item",\n    identifier: "id"\n  },');
   }, TIMEOUT);
 
   it('does not touch collections.ts with --no-projection', async () => {
@@ -83,7 +83,7 @@ describe('codegen information -> collections.ts', () => {
   it('still registers the collection with --no-query', async () => {
     const result = await runner.run(['information', 'Crm', 'AuditLog', '--no-query']);
     expect(result.ok, result.stderr).toBe(true);
-    expect(readCollections()).toContain('"Crm.AuditLog": {\n    collection: "audit_log"\n  },');
+    expect(readCollections()).toContain('"Crm.AuditLog": {\n    collection: "audit_log",\n    identifier: "id"\n  },');
   }, TIMEOUT);
 
   it('creates collections.ts if the context does not have one yet', async () => {
@@ -94,6 +94,18 @@ describe('codegen information -> collections.ts', () => {
     const content = readCollections();
     expect(content).toContain('import {CollectionRegistry} from "@lib/types/collection-registry";');
     expect(content).toContain('export const collections: CollectionRegistry = {');
-    expect(content).toContain('"Crm.Contact": {\n    collection: "contact"\n  },');
+    expect(content).toContain('"Crm.Contact": {\n    collection: "contact",\n    identifier: "id"\n  },');
+  }, TIMEOUT);
+
+  it('writes a custom identifier passed as optional argument', async () => {
+    const result = await runner.run(['information', 'Crm', 'Customer', 'customerId']);
+    expect(result.ok, result.stderr).toBe(true);
+    expect(readCollections()).toContain('"Crm.Customer": {\n    collection: "customer",\n    identifier: "customerId"\n  },');
+  }, TIMEOUT);
+
+  it('accepts the identifier together with flags', async () => {
+    const result = await runner.run(['information', 'Crm', 'Lead', '--no-query', 'leadId']);
+    expect(result.ok, result.stderr).toBe(true);
+    expect(readCollections()).toContain('"Crm.Lead": {\n    collection: "lead",\n    identifier: "leadId"\n  },');
   }, TIMEOUT);
 });
