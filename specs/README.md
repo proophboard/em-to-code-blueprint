@@ -5,7 +5,7 @@ Plans for agents working on this repository. Each folder is one piece of work.
 | Folder | Topic |
 |--------|-------|
 | [`bridge/`](./bridge/README.md) | Bridge from the prooph board Event Model to the blueprint via spec-stream |
-| [`scenarios/`](./scenarios/analysis.md) | Turning Exploration Mode scenarios into integration tests (analysis only, no decision yet) |
+| [`scenarios/`](./scenarios/analysis.md) | Turning Exploration Mode scenarios into integration tests (analysis only, no decision yet); includes a [skill draft](./scenarios/skill-draft-scenario-test-writer.md) |
 
 Rules for agents following a plan:
 

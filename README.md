@@ -80,6 +80,10 @@ npx app list
 ```
 For details on how to execute commands and queries, see the [CLI documentation](docs/cli.md).
 
+## Scenario Tests
+
+Turn the scenarios of your Event Model (prooph board Exploration Mode) into integration tests of your contexts. See [Scenario Tests](docs/scenario-tests.md).
+
 ## FAQ
 
 ### Where does the approach come from?

@@ -110,18 +110,84 @@ Small finding: spec-stream's `MODEL_SCHEMA.md` still documents `interactions` wi
 
 Run the runtime's `runScenario` oracle first and refuse to generate if the scenario is already broken in the model.
 
+### E. Trace-driven (from a real run of the fold) - new, leading candidate
+
+Added after the second hand-written example (AdventVibes "Manage Party", see below).
+
+`spec-stream scenario run --verbose` already prints the execution plan the runtime actually walked: ordered steps, captured
+storage per UI, decide results with event payloads, rejections. Idea: make that a structured trace emitted by the same fold
+(`--json` or `scenario trace`), one entry per step with `payloadSource` = `interaction` | `interact` | `pending` | `default-empty`.
+
+- Reuses the real fold, so no re-implementation of step derivation or connection rules (smaller than option A's `deriveScenarioPlan`,
+  and it avoids B's drift).
+- Works with a skill (C) or a deterministic emitter (A/D): both consume the trace instead of reading code. This also fixes the
+  token problem (the agent reads a few KB, not the context's implementation).
+- `default-empty` steps become explicit GAPs instead of silent wrong tests.
+- Open: the trace shows what the model's play functions did, not what the real implementation will do. The test asserts the
+  real system against the model's events; differences are findings, not bugs of the trace.
+- Needs a change in `../eventflow-designer/packages/exploration-runtime` (emit structured step info from `runFold`) and a
+  flag in spec-stream.
+
+## Findings from the second example (AdventVibes, "Manage Party")
+
+Source: `adventvibes/model/chapters/789ed601-.../scenarios/94bfd2ab-...` (model and code in the same repo, in sync, 8 interactions,
+6 expectations, no automations). Only the model run was done; the test itself was not written yet.
+
+1. Model and code names match (context `Advent Vibes` / `AdventVibes`, commands, payload fields). The mismatch GAPs of the first example
+   (invented `owner`, `until` to `deadline`) did not appear. With a synced model the mapping is mostly mechanical.
+2. Not every command fired by the fold has an interaction. 8 interactions, but the fold also dispatched Count Me In ("Guest comes back"),
+   Start Referrals, Start Raffle and the second Set Entry Rules with an empty payload, and Check In was rejected (`not-in`).
+   The model scenario passes anyway, because play functions are lenient. A real implementation is stricter (e.g. `start-raffle/handle.ts`
+   throws `party-not-started` without a party in state; not verified further). So the scenario is under-specified, and a naive
+   generated test would be wrong. Driver classification is a real requirement, not a theoretical one.
+3. `collections.ts` has a registry, but two read models (Guest List, Who Is In) use a combined docId `${party}-${person}` that the
+   registry cannot express (identifier `id`, which the docs do not have). Seeding `initialState` for those would need the real
+   docId function. The scenario in this example has no `initialState`, so it did not bite.
+4. Expectation targets: 2 of 6 expectations have `view: stored` (Party, Guest List), 3 have `view: read` (Who Is In, Venue), 1 is `events`.
+   `read` views are authored in the model (play function of the Information) and have a matching query (`WhoIsIn`, `Venue`).
+   `stored` views have no obvious query. Guest List has no query registered at all.
+5. Process finding: the agent read most of the context's implementation (all commands, projections, a resolver, libs) while preparing the test.
+   Not needed for a blackbox test and very token-expensive. Captured in `skill-draft-scenario-test-writer.md`.
+
+6. The test run showed a model/implementation difference the model run did not: the Venue expectation (`view: read`) passes in the
+   model, because its `read()` ignores time, but the real `Venue` query answers `null` at the scenario clock (reveal is from `revealAt`).
+   With a time-controllable clock (`kit.clock.atTime`) the test asks at the reveal time and passes, and also asserts `null` before.
+   This kind of finding is the main value of the real run over the model run.
+7. Effort: with the trace as input and no code reading, the second test needed a few small reads and ran on the first try
+   (only the Venue finding failed). The boot boilerplate (about 40 lines) became `createScenarioKit` + `kit.boot()`.
+
+## Decision (2026-12-11, with the repo owner)
+
+Go with **E feeding a skill (C)**, plus helpers in `lib/`. No full codegen for now; revisit after trying the setup in the wild and
+move more into fixed code later (towards D) where output proves to be the same every time.
+
+- Destination of scenario tests: `src/tests/<kebab-case-context>/`.
+- Shared helpers: `lib/testing/controllable-clock.ts` (set / advance / atTime, also useful for delayed jobs) and
+  `lib/testing/scenario-test-kit.ts` (boot, seed, dispatch with settle, query, events, doc).
+- Skill: `skill-draft-scenario-test-writer.md`, trace first, blackbox, GAPs instead of guesses.
+- Still to build: the structured trace in the runtime (`payloadSource` per step), see option E.
+
 ## Open questions
 
-1. Is the effort justified, or should we start with option C (skill) and learn which parts are worth automating?
-2. One test file per scenario, per chapter, or selectable with `--scenario`?
-3. Shape of non-collection initial state as message metadata.
-4. Are we willing to change `handle()` so inline automations can be awaited?
-5. Plan IR in the runtime (A) or in the blueprint (B)?
+1. ~~Is the effort justified, or should we start with option C (skill)?~~ Decided: start with the skill (C) fed by the trace (E), see "Decision".
+2. One test file per scenario, per chapter, or selectable with `--scenario`? So far: one file per scenario.
+3. Shape of non-collection initial state as message metadata. The kit sends it as `meta[information] = value`; not validated against a real use yet.
+4. ~~Are we willing to change `handle()` so inline automations can be awaited?~~ Done: `settle()` via `AutomationTracker` (see `lib/automation/`). The kit's `dispatch` calls it.
+5. ~~Plan IR in the runtime (A), in the blueprint (B), or the trace from a real run (E)?~~ E, see "Decision".
 6. Where should chapter/scenario loading live so both spec-stream and the blueprint can use it?
-7. Where do generated tests live, and how are they marked as generated?
+7. ~~Where do tests live?~~ `src/tests/<kebab-case-context>/`. How they are marked as scenario tests is open (`scenario-*.test.ts` so far).
+8. What should happen with a `default-empty` step: always a GAP, or let the user mark intended ones (e.g. a command that is meant to fire without input)?
+9. `view: stored` expectations: which query (if any) reads the stored state? Needs a convention or a test-only read helper over the document store.
+10. Does the structured trace also carry the expectation results of the model run, so the test can be compared with the model verdict?
 
 ## Next steps (when revisited)
 
-- Decide A / C / D.
-- If A or D: write a spec in the format of `specs/bridge/` (implementation steps, tests, acceptance checks).
-- Before that, read what this analysis skipped: `scenarioRunner.ts`, `connectionRules.ts`, and the context `services.ts`/`events.ts`. Then spike one scenario by hand (the sample `scenario.json`) to see what a generated test would look like.
+- ~~Decide among A / C / D / E.~~ Decided: E feeding a skill (C) with `lib/testing` helpers. Revisit D (generate more) after trying it in the wild.
+- Check how `spec-stream scenario test --verbose` prints expectation results (only `scenario run --verbose` was inspected so far).
+- Spike the structured trace in the runtime fold (`runtimeFold.ts`: `payloadSource` per step), then write the skill against it.
+- Turn `skill-draft-scenario-test-writer.md` into a real skill (frontmatter, trigger wording) and try it with a fresh agent on a third scenario.
+  The two examples so far were written by the same agent that wrote the draft, so they are not independent evidence.
+- Copy `lib/testing/` into the other repos that use the blueprint (done for adventvibes); consider shipping it with the codegen.
+- If A or D later: write a spec in the format of `specs/bridge/` (implementation steps, tests, acceptance checks).
+- Still unread from the first analysis: `scenarioRunner.ts`, `connectionRules.ts`, and the context `services.ts`/`events.ts` of this repo.
+

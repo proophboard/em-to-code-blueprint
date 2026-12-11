@@ -92,3 +92,12 @@ This catches type errors before testing or committing changes.
 - ❌ Creating files by hand instead of using codegen CLI
 - ❌ Using `services.resolve()` instead of `contextModule.resolve()`
 - ❌ Not importing the context module correctly in prepare.ts (use relative paths)
+
+
+## 9. Skills
+
+Task-specific instructions live in `skills/<name>/SKILL.md`. Read the skill before you start such a task.
+
+- `skills/scenario-test-writer/SKILL.md` - turn a prooph board Exploration Mode scenario into a blackbox integration test
+  (`src/tests/<context>/`), using the fold trace of `spec-stream scenario run --json` and the helpers in `lib/testing/`.
+  Setup and overview: `docs/scenario-tests.md`.
