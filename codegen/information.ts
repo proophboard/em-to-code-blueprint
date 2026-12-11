@@ -1,4 +1,6 @@
 import { toKebab } from '../lib/helpers/kebab.js';
+import { toSnake } from '../lib/helpers/snake.js';
+import { ensureTrailingComma } from '../lib/helpers/trailing-comma.js';
 import { printCodegenHelp } from './help';
 import { existsSync, mkdirSync, copyFileSync, readFileSync, writeFileSync, readdirSync, statSync, renameSync, unlinkSync } from 'fs';
 import { join, dirname, resolve } from 'path';
@@ -232,6 +234,31 @@ export function generateInformation(contextName: string, informationName: string
     console.log(`✓ Added information "${fqcn}" to queries.ts`);
   }
   
+  // Register the projection's collection in collections.ts if not --no-projection
+  if (!noProjection) {
+    const collectionsFilePath = join(contextDir, 'collections.ts');
+
+    // Create collections.ts if it doesn't exist (e.g. contexts generated before it was introduced)
+    if (!existsSync(collectionsFilePath)) {
+      const initialContent = `import {CollectionRegistry} from "@lib/types/collection-registry";\n\nexport const collections: CollectionRegistry = {\n};\n`;
+      writeFileSync(collectionsFilePath, initialContent, 'utf-8');
+      console.log(`✓ Created collections.ts registry`);
+    }
+
+    let collectionsContent = readFileSync(collectionsFilePath, 'utf-8');
+    const collectionName = toSnake(informationShortName);
+    const collectionEntry = `  "${fqcn}": {\n    collection: "${collectionName}"\n  },`;
+
+    // Insert before the closing brace of the registry object
+    const insertPos = collectionsContent.lastIndexOf('}');
+    if (insertPos !== -1) {
+      const before = ensureTrailingComma(collectionsContent.slice(0, insertPos));
+      collectionsContent = before + collectionEntry + '\n' + collectionsContent.slice(insertPos);
+      writeFileSync(collectionsFilePath, collectionsContent, 'utf-8');
+      console.log(`✓ Added information "${fqcn}" to collections.ts`);
+    }
+  }
+
   // Create empty projection folder if not --no-projection
   if (!noProjection) {
     const projectionDir = join(targetInformationDir, 'projection');

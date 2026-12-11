@@ -1,4 +1,5 @@
 import { toKebab } from '../lib/helpers/kebab.js';
+import { ensureTrailingComma } from '../lib/helpers/trailing-comma.js';
 import { printCodegenHelp } from './help';
 import { existsSync, mkdirSync, copyFileSync, readFileSync, writeFileSync, readdirSync, statSync, unlinkSync } from 'fs';
 import { join, dirname } from 'path';
@@ -168,15 +169,4 @@ export function generateEvent(contextName: string, commandName: string, eventNam
   console.log(`  Run "app list" to see the new event.`);
 }
 
-/**
- * Make sure the last entry of the registry object literal ends with a comma,
- * so a new entry can be appended. Leaves empty registries (`{` or only comments) untouched.
- */
-function ensureTrailingComma(beforeClosingBrace: string): string {
-  const trimmed = beforeClosingBrace.replace(/\s+$/, '');
-  const trailingWhitespace = beforeClosingBrace.slice(trimmed.length);
-  if (trimmed.endsWith('}') || trimmed.endsWith(']')) {
-    return trimmed + ',' + trailingWhitespace;
-  }
-  return beforeClosingBrace;
-}
+
