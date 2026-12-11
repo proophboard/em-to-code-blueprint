@@ -20,7 +20,7 @@ Add local sync to `proophboard.spec-stream.json`:
 
 ```json
 {
-  "localSync": { "enabled": true, "dir": ".spec-stream/model" }
+  "localSync": { "enabled": true, "dir": "model" }
 }
 ```
 
